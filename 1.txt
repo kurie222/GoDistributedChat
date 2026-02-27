@@ -1,0 +1,7 @@
+{"msgid":2,"username":"张三","password":"123"}
+{"msgid":2,"username":"li si","password":"123"}
+注册
+{"msgid":0,"username":"li si","password":"123"}
+{"msgid":0,"username":"张三","password":"123"}
+登录
+{"msgid":4,"to_user_id":2,"from_user_id":1,"data":"hello"}
