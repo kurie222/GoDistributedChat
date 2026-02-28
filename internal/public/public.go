@@ -1,4 +1,4 @@
-package internal
+package public
 
 const (
 	LOGIN_MSG     = iota // 登录消息
@@ -8,6 +8,7 @@ const (
 	REG_MSG_ACK // 注册响应消息
 
 	ONE_CHAT_MSG // 点对点聊天消息
+	OFFLINE_MSG  // 离线消息
 
 	ADD_FRIEND_MSG // 添加好友消息
 
@@ -15,7 +16,6 @@ const (
 	ADD_GROUP_MSG    // 加入群组消息
 	GROUP_CHAT_MSG   // 群组聊天消息
 
-	UNCONNECT //断开连接
 )
 
 type MsgID struct {

@@ -1,5 +1,5 @@
-{"msgid":2,"username":"张三","password":"123"}
-{"msgid":2,"username":"li si","password":"123"}
+{"msgid":2,"username":"张三","password":"123"}id 1
+{"msgid":2,"username":"li si","password":"123"}id 2
 注册
 {"msgid":0,"username":"li si","password":"123"}
 {"msgid":0,"username":"张三","password":"123"}

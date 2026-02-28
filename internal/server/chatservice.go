@@ -5,9 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	// "sync"
-
-	"github.com/kurie222/GoDistributedChat/internal"
+	"github.com/kurie222/GoDistributedChat/internal/public"
 	"github.com/kurie222/GoDistributedChat/internal/server/model"
 	"gorm.io/gorm"
 )
@@ -31,13 +29,13 @@ var (
 func init() {
 	handlemap = make(map[int]any)
 	//初始化回调函数
-	handlemap[internal.REG_MSG] = register
-	handlemap[internal.LOGIN_MSG] = login
-	handlemap[internal.ONE_CHAT_MSG] = oneChat
-	handlemap[internal.UNCONNECT] = logout
+	handlemap[public.REG_MSG] = register
+	handlemap[public.LOGIN_MSG] = login
+	handlemap[public.ONE_CHAT_MSG] = oneChat
+	handlemap[public.OFFLINE_MSG] = offlineMsg
 }
 
-func GetHandle(msgid internal.MsgID) (any, bool) {
+func GetHandle(msgid public.MsgID) (any, bool) {
 	handle, ok := handlemap[msgid.MsgID]
 	return handle, ok
 }
@@ -74,7 +72,7 @@ func logout(user *model.User, db *gorm.DB) error {
 	return err
 }
 
-func oneChat(msg model.OneChatMsg, channelMap *map[int]chan model.Msg, channelMapMutex *sync.Mutex) error {
+func oneChat(msg model.OneChatMsg, channelMap *map[int]chan model.Msg, channelMapMutex *sync.Mutex, db *gorm.DB) error {
 	channelMapMutex.Lock()
 	toUserChannel, ok := (*channelMap)[msg.ToUserID]
 	channelMapMutex.Unlock()
@@ -84,11 +82,46 @@ func oneChat(msg model.OneChatMsg, channelMap *map[int]chan model.Msg, channelMa
 	}
 	if ok {
 		toUserChannel <- model.Msg{
-			MsgID: internal.ONE_CHAT_MSG,
+			MsgID: public.ONE_CHAT_MSG,
 			Data:  string(data),
 		}
 	} else {
-		return errors.New("用户不在线")
+		offlineMsg(msg, db)
 	}
 	return nil
+}
+
+func offlineMsg(msg model.OneChatMsg, db *gorm.DB) error {
+	offlineMsg := model.OfflineMessage{
+		UserID: msg.ToUserID,
+	}
+	bytes, _ := json.Marshal(msg)
+	offlineMsg.Message = string(bytes)
+	err := db.Create(&offlineMsg).Error
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func getOfflineMsg(userID int, db *gorm.DB) ([]model.OneChatMsg, error) {
+	var offlineMsgs []model.OfflineMessage
+	err := db.Where("user_id = ?", userID).Find(&offlineMsgs).Error
+	if err != nil {
+		return nil, err
+	}
+	err = db.Where("user_id = ?", userID).Delete(&model.OfflineMessage{}).Error
+	if err != nil {
+		return nil, err
+	}
+	var oneChatMsgs []model.OneChatMsg
+	for _, offlineMsg := range offlineMsgs {
+		var oneChatMsg model.OneChatMsg
+		err := json.Unmarshal([]byte(offlineMsg.Message), &oneChatMsg)
+		if err != nil {
+			return nil, err
+		}
+		oneChatMsgs = append(oneChatMsgs, oneChatMsg)
+	}
+	return oneChatMsgs, nil
 }
