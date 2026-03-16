@@ -1,0 +1,94 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: oj_sys
+    ports:
+      - "3306:3306"
+    command: --default-authentication-plugin=mysql_native_password
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  scheduler:
+    build:
+      context: ..
+      dockerfile: Dockerfile.scheduler
+    environment:
+      MYSQL_DSN: root:123456@tcp(mysql:3306)/oj_sys?charset=utf8mb4&parseTime=True&loc=Local
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      CHAT_NODES: node-1=http://chatnode1:8081,node-2=http://chatnode2:8082
+      WS_PATH: /ws
+      SCHEDULER_ADDR: :8080
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+      - chatnode1
+      - chatnode2
+    ports:
+      - "8080:8080"
+
+  chatnode1:
+    build:
+      context: ..
+      dockerfile: Dockerfile.chatnode
+    environment:
+      CHAT_NODE_ID: node-1
+      CHAT_NODE_ADDR: :8081
+      CHAT_PEERS: node-2=http://chatnode2:8082
+      CHAT_INTERNAL_KEY: internal-secret
+      MYSQL_DSN: root:123456@tcp(mysql:3306)/oj_sys?charset=utf8mb4&parseTime=True&loc=Local
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      WS_PATH: /ws
+      SNOWFLAKE_NODE_ID: 1
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+    ports:
+      - "8081:8081"
+
+  chatnode2:
+    build:
+      context: ..
+      dockerfile: Dockerfile.chatnode
+    environment:
+      CHAT_NODE_ID: node-2
+      CHAT_NODE_ADDR: :8082
+      CHAT_PEERS: node-1=http://chatnode1:8081
+      CHAT_INTERNAL_KEY: internal-secret
+      MYSQL_DSN: root:123456@tcp(mysql:3306)/oj_sys?charset=utf8mb4&parseTime=True&loc=Local
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      WS_PATH: /ws
+      SNOWFLAKE_NODE_ID: 2
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+    ports:
+      - "8082:8082"
+
+  writer:
+    build:
+      context: ..
+      dockerfile: Dockerfile.writer
+    environment:
+      MYSQL_DSN: root:123456@tcp(mysql:3306)/oj_sys?charset=utf8mb4&parseTime=True&loc=Local
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      - mysql
+      - rabbitmq
